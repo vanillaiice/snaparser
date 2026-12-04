@@ -18,9 +18,10 @@ const defaultConfigFile = "snaparser.toml"
 // This schema validates the file; urfave's TOML sources apply values to flags.
 // Validation prevents malformed files and misspelled keys silently using defaults.
 type fileConfig struct {
-	Data   string `toml:"data"`
-	DB     string `toml:"db"`
-	Server struct {
+	Data      string `toml:"data"`
+	ExtractTo string `toml:"extract_to"`
+	DB        string `toml:"db"`
+	Server    struct {
 		Listen            string `toml:"listen"`
 		ReadHeaderTimeout string `toml:"read_header_timeout"`
 		ReadTimeout       string `toml:"read_timeout"`
@@ -74,6 +75,13 @@ func databaseFlag(source cli.ValueSourceChain) *cli.StringFlag {
 
 			return nil
 		},
+	}
+}
+
+func extractFlag(source cli.ValueSourceChain) *cli.StringFlag {
+	return &cli.StringFlag{
+		Name: "extract-to", Sources: source,
+		Usage: "folder to extract a .zip export into (default: beside the zip, named after it); ignored for folders",
 	}
 }
 

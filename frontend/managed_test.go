@@ -1,9 +1,12 @@
 package frontend
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -135,7 +138,7 @@ func TestSetupStartsWithoutCreatingDatabase(t *testing.T) {
 
 	setup := get(a, "/setup")
 
-	for _, want := range []string{"Open your Snapchat export", `name="directory"`, "Browse folders", `action="/archive/import"`, `class="folder-browser"`, `name="browse"`, "Use this folder"} {
+	for _, want := range []string{"Open your Snapchat export", `name="directory"`, "More options", `type="file"`, `action="/archive/upload"`, `formaction="/archive/import"`, `class="folder-browser"`, `name="browse"`, "Use this unzipped folder"} {
 		if !strings.Contains(setup.Body.String(), want) {
 			t.Errorf("setup missing %q", want)
 		}
@@ -221,7 +224,7 @@ func TestSelectionImportsOpensAndPersistsArchive(t *testing.T) {
 
 	setup := get(a, "/setup").Body.String()
 
-	if !strings.Contains(setup, "Rebuild archive") || !strings.Contains(setup, root) || !strings.Contains(setup, "Import selected folder") || !strings.Contains(setup, folderURL(filepath.Join(root, "json"))) {
+	if !strings.Contains(setup, "Rebuild archive") || !strings.Contains(setup, root) || !strings.Contains(setup, "Open this export") || !strings.Contains(setup, folderURL(filepath.Join(root, "json"))) {
 		t.Fatal("archive management must expose the saved source and both actions")
 	}
 
@@ -414,7 +417,7 @@ func TestFolderBrowserAndCrossOriginProtection(t *testing.T) {
 
 	body := response.Body.String()
 
-	if response.Code != 200 || !strings.Contains(body, "folder &amp; one") || !strings.Contains(body, "Parent folder") || !strings.Contains(body, "Use this folder") || strings.Contains(body, "file.txt") {
+	if response.Code != 200 || !strings.Contains(body, "folder &amp; one") || !strings.Contains(body, "Parent folder") || !strings.Contains(body, "Use this unzipped folder") || strings.Contains(body, "file.txt") {
 		t.Fatal("folder browser must list escaped directories and selection controls")
 	}
 
@@ -568,5 +571,219 @@ func TestMissingSavedMediaCanBeReselected(t *testing.T) {
 
 	if response := get(reopened, "/"); response.Code != 200 || !strings.Contains(response.Body.String(), "Recovered archive") {
 		t.Fatal("reselecting a moved export did not recover the application")
+	}
+}
+
+func TestSelectingZipExtractsImportsAndServesMedia(t *testing.T) {
+	root := managedExport(t, "zipped", "hello from a zip")
+
+	work := t.TempDir()
+	zipPath := filepath.Join(work, "mydata.zip")
+
+	file, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writer := zip.NewWriter(file)
+
+	if err := writer.AddFS(os.DirFS(root)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	a := managedArchive(t)
+
+	// The folder browser offers zip files for import.
+	if body := get(a, folderURL(work)).Body.String(); !strings.Contains(body, "mydata.zip") || !strings.Contains(body, `name="directory" value="`+zipPath+`"`) {
+		t.Fatal("folder browser must list zip files with an import control")
+	}
+
+	destination := filepath.Join(work, "extracted here")
+
+	response := postArchive(a, "/archive/import", url.Values{"directory": {zipPath}, "extract_to": {destination}})
+
+	if response.Code != http.StatusSeeOther {
+		t.Fatalf("zip selection did not start an import: %d %s", response.Code, response.Body.String())
+	}
+
+	waitImport(t, a)
+
+	p := a.snapshot()
+
+	if p.Error != "" {
+		t.Fatal(p.Error)
+	}
+
+	if p.CurrentDirectory != destination || p.Directory != destination || p.ExtractTo != "" {
+		t.Fatalf("archive source must be the extracted folder: %+v", p)
+	}
+
+	if body := get(a, "/media/2025-09-15_b~picture.jpg").Body.String(); body != "zipped picture" {
+		t.Fatalf("media must be served from the extracted folder: %q", body)
+	}
+}
+
+func uploadZip(t *testing.T, h http.Handler, zipPath, extractTo string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	var body bytes.Buffer
+
+	form := multipart.NewWriter(&body)
+
+	if extractTo != "" {
+		if err := form.WriteField("extract_to", extractTo); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	part, err := form.CreateFormFile("zip", filepath.Base(zipPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := part.Write(data); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	r := httptest.NewRequest(http.MethodPost, "/archive/upload", &body)
+
+	r.Header.Set("Content-Type", form.FormDataContentType())
+
+	w := httptest.NewRecorder()
+
+	h.ServeHTTP(w, r)
+
+	return w
+}
+
+func TestUploadedZipIsExtractedBesideDatabaseAndDeleted(t *testing.T) {
+	root := managedExport(t, "uploaded", "hello from an upload")
+
+	zipPath := filepath.Join(t.TempDir(), "mydata.zip")
+
+	file, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writer := zip.NewWriter(file)
+
+	if err := writer.AddFS(os.DirFS(root)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	a := managedArchive(t)
+	base := filepath.Dir(a.path)
+
+	if body := get(a, "/setup").Body.String(); !strings.Contains(body, `type="file"`) || !strings.Contains(body, `enctype="multipart/form-data"`) {
+		t.Fatal("setup must offer a file picker")
+	}
+
+	// Uploading the same zip twice extracts into a new folder each time.
+	for _, want := range []string{"mydata", "mydata-2"} {
+		if response := uploadZip(t, a, zipPath, ""); response.Code != http.StatusSeeOther {
+			t.Fatalf("upload did not start an import: %d %s", response.Code, response.Body.String())
+		}
+
+		waitImport(t, a)
+
+		p := a.snapshot()
+
+		if p.Error != "" {
+			t.Fatal(p.Error)
+		}
+
+		if p.CurrentDirectory != filepath.Join(base, want) {
+			t.Fatalf("upload extracted to %q, want %q", p.CurrentDirectory, filepath.Join(base, want))
+		}
+
+		if body := get(a, "/media/2025-09-15_b~picture.jpg").Body.String(); body != "uploaded picture" {
+			t.Fatalf("uploaded media not served: %q", body)
+		}
+	}
+
+	custom := filepath.Join(t.TempDir(), "chosen")
+
+	if response := uploadZip(t, a, zipPath, custom); response.Code != http.StatusSeeOther {
+		t.Fatalf("upload with destination failed: %d", response.Code)
+	}
+
+	waitImport(t, a)
+
+	if p := a.snapshot(); p.Error != "" || p.CurrentDirectory != custom {
+		t.Fatalf("upload ignored its destination: %+v", p)
+	}
+
+	if leftovers, _ := filepath.Glob(filepath.Join(base, ".snaparser-upload-*")); len(leftovers) != 0 {
+		t.Fatalf("uploaded zips were not deleted: %v", leftovers)
+	}
+
+	if response := uploadZip(t, a, filepath.Join(root, "json", "account.json"), ""); response.Code != http.StatusBadRequest {
+		t.Fatalf("non-zip uploads must be rejected: %d", response.Code)
+	}
+}
+
+func TestTypedZipPathUnzipsBesideDatabase(t *testing.T) {
+	root := managedExport(t, "typed", "hello from a typed path")
+
+	zipPath := filepath.Join(t.TempDir(), "typed.zip")
+
+	file, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writer := zip.NewWriter(file)
+
+	if err := writer.AddFS(os.DirFS(root)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	a := managedArchive(t)
+
+	// The typed path field is named path; browser entries send directory.
+	if response := postArchive(a, "/archive/import", url.Values{"path": {zipPath}}); response.Code != http.StatusSeeOther {
+		t.Fatalf("typed path did not start an import: %d %s", response.Code, response.Body.String())
+	}
+
+	waitImport(t, a)
+
+	want := filepath.Join(filepath.Dir(a.path), "typed")
+
+	if p := a.snapshot(); p.Error != "" || p.CurrentDirectory != want {
+		t.Fatalf("typed zip unzipped to %q, want %q (%s)", p.CurrentDirectory, want, p.Error)
 	}
 }

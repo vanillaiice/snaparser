@@ -23,7 +23,7 @@ import (
 	"github.com/vanillaiice/snaparser/v2/parser"
 )
 
-const version = "2.0.1"
+const version = "2.1.0"
 
 func main() {
 	if err := newApp().Run(context.Background(), os.Args); err != nil {
@@ -63,9 +63,10 @@ func newApp() *cli.Command {
 		Commands: []*cli.Command{
 			{
 				Name:  "import",
-				Usage: "create or replace an archive database from an unzipped Snapchat export",
+				Usage: "create or replace an archive database from a Snapchat export folder or .zip",
 				Flags: []cli.Flag{
-					&cli.StringFlag{Name: "data", Sources: source("data"), Usage: "unchanged Snapchat export root containing json/ and chat_media/"},
+					&cli.StringFlag{Name: "data", Sources: source("data"), Usage: "Snapchat export: a .zip, or the unzipped root containing json/ and chat_media/"},
+					extractFlag(source("extract_to")),
 					databaseFlag(source("db")),
 				},
 				Action: importCommand,
@@ -86,7 +87,8 @@ func newApp() *cli.Command {
 func serveFlags(source func(string) cli.ValueSourceChain, local, open bool) []cli.Flag {
 	flags := []cli.Flag{
 		databaseFlag(source("db")),
-		&cli.StringFlag{Name: "data", Sources: source("data"), Usage: "import this export before serving (replaces the selected archive)"},
+		&cli.StringFlag{Name: "data", Sources: source("data"), Usage: "import this export folder or .zip before serving (replaces the selected archive)"},
+		extractFlag(source("extract_to")),
 		&cli.StringFlag{
 			Name: "listen", Value: "127.0.0.1:8080", Sources: source("server.listen"),
 			Usage: "HTTP listen address",
@@ -122,25 +124,30 @@ func serveFlags(source func(string) cli.ValueSourceChain, local, open bool) []cl
 	return flags
 }
 
-func importArchive(ctx context.Context, directory, path string) (int, error) {
+func importArchive(ctx context.Context, data, extractTo, path string) (int, string, error) {
+	directory, err := parser.ResolveExport(ctx, data, extractTo)
+	if err != nil {
+		return 0, "", err
+	}
+
 	// Parse every supplied file before opening the database or running migrations.
 	backup, err := parser.LoadBackup(directory)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 
 	store, err := db.Open(path)
 	if err != nil {
-		return 0, fmt.Errorf("open archive: %w", err)
+		return 0, "", fmt.Errorf("open archive: %w", err)
 	}
 
 	defer store.Close()
 
 	if err := store.Import(ctx, backup); err != nil {
-		return 0, err
+		return 0, "", err
 	}
 
-	return len(backup.Filenames), nil
+	return len(backup.Filenames), backup.ExportDirectory, nil
 }
 
 func importCommand(ctx context.Context, c *cli.Command) error {
@@ -148,12 +155,12 @@ func importCommand(ctx context.Context, c *cli.Command) error {
 		return errors.New("import requires --data or a nonempty data value in the TOML configuration")
 	}
 
-	count, err := importArchive(ctx, c.String("data"), c.String("db"))
+	count, directory, err := importArchive(ctx, c.String("data"), c.String("extract-to"), c.String("db"))
 	if err != nil {
 		return err
 	}
 
-	_, err = fmt.Fprintf(c.Root().Writer, "Imported %d JSON files into %s\n", count, c.String("db"))
+	_, err = fmt.Fprintf(c.Root().Writer, "Imported %d JSON files from %s into %s\n", count, directory, c.String("db"))
 
 	return err
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"os"
@@ -93,7 +94,7 @@ func TestFailedImportPreservesArchive(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "archive.db")
 
-	if _, err := importArchive(context.Background(), directory, path); err != nil {
+	if _, _, err := importArchive(context.Background(), directory, "", path); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,7 +102,7 @@ func TestFailedImportPreservesArchive(t *testing.T) {
 
 	exportFile(t, directory, "chat_history.json", `{"broken":`)
 
-	if _, err := importArchive(context.Background(), directory, path); err == nil {
+	if _, _, err := importArchive(context.Background(), directory, "", path); err == nil {
 		t.Fatal("a malformed supplied file must fail the import")
 	}
 
@@ -119,7 +120,7 @@ func TestFailedImportPreservesArchive(t *testing.T) {
 
 	newPath := filepath.Join(t.TempDir(), "not-created.db")
 
-	if _, err := importArchive(context.Background(), directory, newPath); err == nil {
+	if _, _, err := importArchive(context.Background(), directory, "", newPath); err == nil {
 		t.Fatal("expected malformed input to fail")
 	}
 
@@ -137,7 +138,7 @@ func TestInvalidExportLayoutPreservesArchive(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "archive.db")
 
-	if _, err := importArchive(ctx, original, path); err != nil {
+	if _, _, err := importArchive(ctx, original, "", path); err != nil {
 		t.Fatal(err)
 	}
 
@@ -167,7 +168,7 @@ func TestInvalidExportLayoutPreservesArchive(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if _, err := importArchive(ctx, root, path); err == nil {
+			if _, _, err := importArchive(ctx, root, "", path); err == nil {
 				t.Fatal("invalid export must abort")
 			}
 
@@ -189,7 +190,7 @@ func TestInvalidExportLayoutPreservesArchive(t *testing.T) {
 
 			newPath := filepath.Join(t.TempDir(), "uncreated.db")
 
-			if _, err := importArchive(ctx, root, newPath); err == nil {
+			if _, _, err := importArchive(ctx, root, "", newPath); err == nil {
 				t.Fatal("invalid export must abort before opening database")
 			}
 
@@ -247,5 +248,86 @@ func TestServeWithoutDataOrDatabaseReachesSetupServer(t *testing.T) {
 
 	if _, err := os.Stat("snaparser.db"); !os.IsNotExist(err) {
 		t.Fatal("unconfigured startup created a database before folder selection")
+	}
+}
+
+func zipDirectory(t *testing.T, directory, path string) {
+	t.Helper()
+
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writer := zip.NewWriter(file)
+
+	if err := writer.AddFS(os.DirFS(directory)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestImportCommandExtractsZip(t *testing.T) {
+	root := exportRoot(t)
+
+	exportFile(t, root, "account.json", `{"Basic Information":{"Username":"zipped-owner"}}`)
+
+	work := t.TempDir()
+	zipPath := filepath.Join(work, "mydata.zip")
+
+	zipDirectory(t, root, zipPath)
+
+	for _, tc := range []struct{ extractTo, want string }{
+		{"", filepath.Join(work, "mydata")},
+		{filepath.Join(work, "custom"), filepath.Join(work, "custom")},
+	} {
+		path := filepath.Join(t.TempDir(), "archive.db")
+		args := []string{"snaparser", "import", "--data", zipPath, "--db", path}
+
+		if tc.extractTo != "" {
+			args = append(args, "--extract-to", tc.extractTo)
+		}
+
+		// Running twice reuses the extraction of the unchanged zip.
+		for range 2 {
+			app := newApp()
+
+			var output bytes.Buffer
+
+			app.Writer = &output
+
+			if err := app.Run(context.Background(), args); err != nil {
+				t.Fatal(err)
+			}
+
+			if !strings.Contains(output.String(), "from "+tc.want+" into") {
+				t.Fatalf("unexpected import output: %s", output.String())
+			}
+		}
+
+		store, err := db.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		source, err := store.GetExportDirectory(context.Background())
+		account, accountErr := store.GetAccount(context.Background())
+
+		store.Close()
+
+		if err != nil || source != tc.want {
+			t.Fatalf("saved export root %q, want %q (%v)", source, tc.want, err)
+		}
+
+		if accountErr != nil || account.BasicInformation.Username != "zipped-owner" {
+			t.Fatalf("zipped account was not imported: %v", accountErr)
+		}
 	}
 }

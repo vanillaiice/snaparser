@@ -3,7 +3,7 @@
   <section class="setup-panel" aria-labelledby="messages-title">
     <header class="setup-heading">
       <h1 id="messages-title" tabindex="-1">{{if .Setup.HasArchive}}Manage archive{{else}}Open your Snapchat export{{end}}</h1>
-      <p>Choose the unzipped export folder containing <code>json/</code> and <code>chat_media/</code>.</p>
+      <p>{{if .Setup.HasArchive}}Open a different export, or rebuild this one.{{else}}Choose the <code>.zip</code> you downloaded from Snapchat. Snaparser unzips it next to your archive and opens it.{{end}}</p>
       <span id="navigation-loading" class="htmx-indicator" role="status">Loading…</span>
       {{if .Setup.HasArchive}}<a class="text-link" href="/" hx-boost="false">← Back to archive</a>{{end}}
     </header>
@@ -14,39 +14,57 @@
       {{else}}
         {{if .Error}}<div class="setup-error" role="alert">{{.Error}}</div>{{end}}
 
-        <form class="setup-form" action="/archive/import" method="post" hx-boost="false">
-          <label for="export-directory">Export folder</label>
-          <p id="folder-help">Select a folder on the machine running Snaparser.</p>
-          <input id="export-directory" name="directory" type="text" value="{{.Directory}}" required
-                 placeholder="/path/to/snapchat-export" aria-describedby="folder-help" autocomplete="off" spellcheck="false">
+        <form id="import-form" class="setup-form" action="/archive/upload" method="post" enctype="multipart/form-data" hx-boost="false">
+          <label for="upload-zip">Snapchat export (.zip)</label>
+          <input id="upload-zip" name="zip" type="file" accept=".zip,application/zip" required aria-describedby="upload-help">
+          <p id="upload-help" class="setup-hint">Large exports can take a minute to load.</p>
           <div class="setup-actions">
-            <button class="search-button" type="submit">{{if .HasArchive}}Import selected folder{{else}}Import and open archive{{end}}</button>
-            <a class="plain-button" href="#folder-browser-title" hx-boost="false">Browse folders ↓</a>
+            <button class="search-button" type="submit">{{if .HasArchive}}Open this export{{else}}Open archive{{end}}</button>
           </div>
         </form>
 
-        <section class="folder-browser" aria-labelledby="folder-browser-title">
-          <h2 id="folder-browser-title" tabindex="-1">Choose a folder</h2>
-          <form class="folder-location" action="/setup" method="get" hx-boost="false">
-            <label class="sr-only" for="browse-path">Browse location</label>
-            <input id="browse-path" name="browse" type="text" value="{{.BrowsePath}}" required autocomplete="off" spellcheck="false">
-            <button class="plain-button" type="submit">Go</button>
-          </form>
-          {{if .ParentURL}}<a class="text-link folder-parent" href="{{.ParentURL}}" hx-boost="false">↑ Parent folder</a>{{end}}
-          {{if .BrowseError}}
-            <p role="alert">{{.BrowseError}}</p>
-          {{else}}
-            <ul class="folder-list">
-              {{range .Folders}}<li><a href="{{.URL}}" hx-boost="false">{{.Name}} <span aria-hidden="true">→</span></a></li>
-              {{else}}<li class="folder-empty">No subfolders.</li>{{end}}
-            </ul>
-            {{if .MoreFolders}}<p>Showing the first 200 folders. Enter a more specific path to find another folder.</p>{{end}}
-            <form action="/archive/import" method="post" hx-boost="false">
-              <input type="hidden" name="directory" value="{{.BrowsePath}}">
-              <button class="search-button" type="submit">Use this folder</button>
+        <details class="setup-more"{{if .ShowMore}} open{{end}}>
+          <summary>More options</summary>
+
+          <div class="setup-form">
+            <label for="extract-to">Unzip to <span class="setup-optional">(optional)</span></label>
+            <input id="extract-to" name="extract_to" form="import-form" type="text" value="{{.ExtractTo}}"
+                   placeholder="{{.ExtractParent}}" aria-describedby="extract-help" autocomplete="off" spellcheck="false">
+            <p id="extract-help" class="setup-hint">Empty: a new folder named after the zip in <code>{{.ExtractParent}}</code>. Keep this folder: photos and videos are shown from it.</p>
+
+            <label for="export-path">Use a path instead</label>
+            <div class="setup-inline">
+              <input id="export-path" name="path" form="import-form" type="text" value="{{.Directory}}"
+                     placeholder="/path/to/mydata.zip or unzipped folder" aria-describedby="path-help" autocomplete="off" spellcheck="false">
+              <button class="plain-button" type="submit" form="import-form" formaction="/archive/import"
+                      formenctype="application/x-www-form-urlencoded" formnovalidate>Open</button>
+            </div>
+            <p id="path-help" class="setup-hint">A zip or an already unzipped export on this computer. Nothing is copied.</p>
+          </div>
+
+          <section class="folder-browser" aria-labelledby="folder-browser-title">
+            <h2 id="folder-browser-title" tabindex="-1">Browse this computer</h2>
+            <form class="folder-location" action="/setup#folder-browser-title" method="get" hx-boost="false">
+              <label class="sr-only" for="browse-path">Browse location</label>
+              <input id="browse-path" name="browse" type="text" value="{{.BrowsePath}}" required autocomplete="off" spellcheck="false">
+              <button class="plain-button" type="submit">Go</button>
             </form>
-          {{end}}
-        </section>
+            {{if .ParentURL}}<a class="text-link folder-parent" href="{{.ParentURL}}#folder-browser-title" hx-boost="false">↑ Parent folder</a>{{end}}
+            {{if .BrowseError}}
+              <p role="alert">{{.BrowseError}}</p>
+            {{else}}
+              <ul class="folder-list">
+                {{range .Zips}}<li class="zip-entry"><button type="submit" form="import-form" formaction="/archive/import"
+                        formenctype="application/x-www-form-urlencoded" formnovalidate name="directory" value="{{.Path}}">{{.Name}} <span>Open</span></button></li>{{end}}
+                {{range .Folders}}<li><a href="{{.URL}}#folder-browser-title" hx-boost="false">{{.Name}} <span aria-hidden="true">→</span></a></li>{{end}}
+                {{if and (not .Zips) (not .Folders)}}<li class="folder-empty">No folders or zip files.</li>{{end}}
+              </ul>
+              {{if .MoreFolders}}<p>Showing the first 200 entries. Enter a more specific path to find another one.</p>{{end}}
+              <button class="plain-button" type="submit" form="import-form" formaction="/archive/import"
+                      formenctype="application/x-www-form-urlencoded" formnovalidate name="directory" value="{{.BrowsePath}}">Use this unzipped folder</button>
+            {{end}}
+          </section>
+        </details>
 
         {{if .CanRebuild}}
         <section class="setup-rebuild">

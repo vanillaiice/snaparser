@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+
+- Import a Snapchat export `.zip` directly. On the command line, pass it to
+  `--data`; it unzips beside the zip, or to `--extract-to` / the `extract_to`
+  TOML key. Unzipping is staged and confined to the destination, and an
+  unchanged zip reuses its earlier extraction instead of unzipping again.
+- Simpler browser setup: choose the zip with the native file picker and click
+  **Open archive**. It unzips into a folder beside the database and the uploaded
+  copy is deleted. **More options** holds the **Unzip to** folder, opening a zip
+  or unzipped export by path, and the folder browser, which now lists zips.
+
 ## 2.0.1
 
 ### Added

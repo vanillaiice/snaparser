@@ -39,8 +39,9 @@ Or download from [releases](https://github.com/vanillaiice/snaparser/releases).
 
 ## Usage
 
-Download and unzip your Snapchat export by following the guide on Snapchat's
+Download your Snapchat export by following the guide on Snapchat's
 [website](https://help.snapchat.com/hc/en-us/articles/7012305371156-How-do-I-download-my-data-from-Snapchat-).
+Snaparser accepts the downloaded `.zip` directly, or the unzipped folder.
 
 Start the browser without supplying paths:
 
@@ -56,12 +57,18 @@ first time). **Linux:** run the binary or double-click it in your file manager.
 The database `snaparser.db` is created next to the program. Use
 `snaparser serve` (which does not open a browser unless you pass `--open`) for
 scripts.
-If there is no existing archive, the browser opens setup with an in-page folder
-browser.
-Browse to the unzipped Snapchat export and click **Use this folder**, or enter
-its path directly. Processing runs in the background, and the archive opens
-automatically when it finishes. The folder browser reads folders on the machine
-running Snaparser.
+If there is no existing archive, the browser opens setup. Choose the `.zip` you
+downloaded from Snapchat and click **Open archive**. Snaparser unzips it into a
+new folder named after the zip, next to the database, and opens the archive when
+processing finishes. Keep that folder: attachments are shown from it.
+
+**More options** on the same page lets you pick a different **Unzip to** folder,
+or open a zip or already unzipped export by its path (typed, or found with
+**Browse this computer**). Opening by path reads the file where it is; choosing
+a file with the picker copies it to Snaparser first (browsers don't reveal a
+picked file's location), and the copy is deleted after unzipping. For very large
+exports, opening by path avoids that temporary copy. The folder browser reads
+the machine running Snaparser.
 
 The **Archive** button lets you select another export or **Rebuild archive**
 from the saved export. Both actions refresh the database and attachment index
@@ -71,11 +78,20 @@ The selected path is saved in the database and reused on later launches.
 To import immediately from the command line:
 
 ```sh
+$ snaparser serve --data ./mydata.zip
+$ snaparser serve --data ./mydata.zip --extract-to ~/snapchat/export
 $ snaparser serve --data ./data
 ```
 
-`--data` requires the unchanged export root containing `json/` and `chat_media/`.
-Keep this directory in place: the viewer reads attachments from it. `--db` selects the
+`--data` accepts the export `.zip` or the unchanged export root containing
+`json/` and `chat_media/`. A zip is extracted to `--extract-to`, or by default
+beside the zip into a folder named after it. The zip may hold the export at its
+top level or inside one top-level folder. Extraction happens in a hidden staging
+folder that is moved into place only once complete, so a failed or interrupted
+extraction leaves nothing behind. Running again with the same unchanged zip
+reuses the earlier extraction; any other existing, nonempty destination is
+refused rather than overwritten. Keep the export (or extracted) directory in
+place: the viewer reads attachments from it. `--db` selects the
 SQLite path (default `snaparser.db`). To import without serving, then reuse the
 archive and its recorded media directory:
 
@@ -146,6 +162,7 @@ an error. Paths in both TOML and flags are relative to the working directory.
 
 ```toml
 data = ""
+extract_to = ""
 db = "snaparser.db"
 
 [server]
@@ -178,14 +195,16 @@ TOML support uses [urfave/cli's official value-source integration](https://cli.u
 ## Flags
 
 - `--config PATH`, `-c PATH`: TOML file, default `snaparser.toml` (global).
-- `--data PATH`: export root containing `json/` and `chat_media/`; needed for
-  `import` unless set in TOML, optional for `serve`.
+- `--data PATH`: export `.zip`, or export root containing `json/` and
+  `chat_media/`; needed for `import` unless set in TOML, optional for `serve`.
+- `--extract-to PATH`: folder to extract a `.zip` export into; defaults to a
+  folder beside the zip named after it. Ignored when `--data` is a folder.
 - `--db PATH`: SQLite archive, default `snaparser.db`.
 - `--listen ADDRESS`: viewer address, default `127.0.0.1:8080` (`serve` only).
 - `--read-header-timeout`, `--read-timeout`, `--write-timeout`,
   `--idle-timeout`, `--shutdown-timeout`: override the matching `[server]`
   duration setting (`serve` only).
-- `--version`: print the application version (`2.0.1`).
+- `--version`: print the application version (`2.1.0`).
 - `--help`: show command-specific help.
 
 ## Architecture
@@ -279,13 +298,13 @@ storage can be implemented; their contents are not stored or displayed.
 ## Release preparation
 
 `make release` runs the checks and creates archives for Linux, macOS, and Windows
-on amd64 and arm64 under `dist/v2.0.1/`, including documentation, the example TOML,
+on amd64 and arm64 under `dist/v2.1.0/`, including documentation, the example TOML,
 licenses, screenshots, the fictional demo export, and `SHA256SUMS`. Packaging lives
 entirely in the Makefile and requires Go 1.26 or newer, Make, `tar`, `zip`, and
 either `sha256sum` or `shasum`. Normal builds need only Go.
 
 See [RELEASING.md](RELEASING.md) for the release procedure and
-[CHANGELOG.md](CHANGELOG.md) for the 2.0.1 release notes. The tag workflow creates
+[CHANGELOG.md](CHANGELOG.md) for the 2.1.0 release notes. The tag workflow creates
 a **draft** GitHub release for review; building locally does not publish anything.
 
 ## Author(s)

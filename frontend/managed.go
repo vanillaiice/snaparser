@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/vanillaiice/snaparser/v2/db"
 	"github.com/vanillaiice/snaparser/v2/parser"
@@ -35,6 +37,7 @@ type Archive struct {
 	routes    http.Handler
 	source    string
 	selection string
+	extractTo string
 	problem   string
 	job       *archiveJob
 }
@@ -51,9 +54,17 @@ type folder struct {
 	URL  string
 }
 
+type zipFile struct {
+	Name string
+	Path string
+}
+
 type setupPage struct {
 	CurrentDirectory string
 	Directory        string
+	ExtractTo        string
+	ExtractParent    string
+	ShowMore         bool
 	HasArchive       bool
 	CanRebuild       bool
 	Processing       bool
@@ -63,6 +74,7 @@ type setupPage struct {
 	BrowsePath       string
 	ParentURL        string
 	Folders          []folder
+	Zips             []zipFile
 	BrowseError      string
 	MoreFolders      bool
 }
@@ -159,6 +171,7 @@ func OpenArchive(ctx context.Context, path string) (*Archive, error) {
 	mux.HandleFunc("GET /setup", a.setup)
 	mux.HandleFunc("GET /setup/status", a.status)
 	mux.HandleFunc("POST /archive/import", a.selectFolder)
+	mux.HandleFunc("POST /archive/upload", a.uploadZip)
 	mux.HandleFunc("POST /archive/rebuild", a.rebuild)
 	mux.HandleFunc("POST /theme", a.shell.setTheme)
 	mux.HandleFunc("/", a.serveViewer)
@@ -236,8 +249,9 @@ func (a *Archive) snapshot() setupPage {
 	defer a.mu.RUnlock()
 
 	p := setupPage{
-		CurrentDirectory: a.source, Directory: a.selection,
-		HasArchive: a.viewer != nil, CanRebuild: a.source != "", Error: a.problem,
+		CurrentDirectory: a.source, Directory: a.selection, ExtractTo: a.extractTo,
+		ExtractParent: filepath.Dir(a.path),
+		HasArchive:    a.viewer != nil, CanRebuild: a.source != "", Error: a.problem,
 	}
 
 	if a.job != nil {
@@ -274,6 +288,12 @@ func (a *Archive) setup(w http.ResponseWriter, r *http.Request) {
 
 	if requested, ok := r.URL.Query()["browse"]; ok && len(requested) > 0 && !p.Processing {
 		browse = first(requested[0], browse)
+		p.ShowMore = true
+	}
+
+	// Reopen the options a failed import used, so they can be corrected.
+	if p.Error != "" && (p.ExtractTo != "" || (p.Directory != "" && p.Directory != p.CurrentDirectory)) {
+		p.ShowMore = true
 	}
 
 	if !p.Processing {
@@ -309,17 +329,23 @@ func (p *setupPage) browse(path string) {
 	}
 
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		isZip := entry.Type().IsRegular() && strings.EqualFold(filepath.Ext(entry.Name()), ".zip")
+
+		if !entry.IsDir() && !isZip {
 			continue
 		}
 
-		if len(p.Folders) == 200 {
+		if len(p.Folders)+len(p.Zips) == 200 {
 			p.MoreFolders = true
 
 			break
 		}
 
-		p.Folders = append(p.Folders, folder{entry.Name(), folderURL(filepath.Join(path, entry.Name()))})
+		if isZip {
+			p.Zips = append(p.Zips, zipFile{entry.Name(), filepath.Join(path, entry.Name())})
+		} else {
+			p.Folders = append(p.Folders, folder{entry.Name(), folderURL(filepath.Join(path, entry.Name()))})
+		}
 	}
 }
 
@@ -366,14 +392,157 @@ func (a *Archive) selectFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a.beginImport(w, r, r.PostForm.Get("directory"), false)
+	// A browser entry's button sends directory; the typed path field sends path.
+	directory := strings.TrimSpace(first(r.PostForm.Get("directory"), r.PostForm.Get("path")))
+	extractTo := strings.TrimSpace(r.PostForm.Get("extract_to"))
+
+	// In the browser every zip, picked or uploaded, unzips next to the archive.
+	if extractTo == "" && parser.IsZipExport(directory) {
+		extractTo = filepath.Join(filepath.Dir(a.path), strings.TrimSuffix(filepath.Base(directory), filepath.Ext(directory)))
+	}
+
+	a.beginImport(w, r, directory, extractTo, false, false)
 }
 
 func (a *Archive) rebuild(w http.ResponseWriter, r *http.Request) {
-	a.beginImport(w, r, "", true)
+	a.beginImport(w, r, "", "", true, false)
 }
 
-func (a *Archive) beginImport(w http.ResponseWriter, r *http.Request, directory string, rebuild bool) {
+func (a *Archive) importing() bool {
+	a.mu.RLock()
+
+	defer a.mu.RUnlock()
+
+	return a.closed || (a.job != nil && a.job.running)
+}
+
+// uploadZip receives a zip chosen with the browser's file picker. Browsers do
+// not reveal a picked file's path, so the zip is streamed to a temporary file
+// beside the database, extracted, and then deleted. Without a destination it
+// is extracted beside the database into a new folder named after the zip.
+func (a *Archive) uploadZip(w http.ResponseWriter, r *http.Request) {
+	if a.importing() {
+		a.beginImport(w, r, "", "", false, false)
+
+		return
+	}
+
+	// Exports can be gigabytes; the server timeouts are meant for page requests.
+	controller := http.NewResponseController(w)
+
+	_ = controller.SetReadDeadline(time.Time{})
+	_ = controller.SetWriteDeadline(time.Time{})
+
+	reader, err := r.MultipartReader()
+	if err != nil {
+		http.Error(w, "Choose a .zip file to upload.", http.StatusBadRequest)
+
+		return
+	}
+
+	var extractTo, name, upload string
+
+	defer func() {
+		if upload != "" {
+			os.Remove(upload)
+		}
+	}()
+
+	for {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+
+		if err != nil {
+			http.Error(w, "The upload was interrupted.", http.StatusBadRequest)
+
+			return
+		}
+
+		switch part.FormName() {
+		case "extract_to":
+			value, err := io.ReadAll(io.LimitReader(part, 16<<10))
+			if err != nil {
+				http.Error(w, "The upload was interrupted.", http.StatusBadRequest)
+
+				return
+			}
+
+			extractTo = strings.TrimSpace(string(value))
+
+		case "zip":
+			name = filepath.Base(part.FileName())
+
+			if upload != "" || !strings.EqualFold(filepath.Ext(name), ".zip") {
+				http.Error(w, "Choose one .zip file to upload.", http.StatusBadRequest)
+
+				return
+			}
+
+			upload, err = saveUpload(filepath.Dir(a.path), part)
+			if err != nil {
+				http.Error(w, "Could not save the uploaded zip: "+err.Error(), http.StatusInternalServerError)
+
+				return
+			}
+		}
+
+		part.Close()
+	}
+
+	if upload == "" {
+		http.Error(w, "Choose a .zip file to upload.", http.StatusBadRequest)
+
+		return
+	}
+
+	if extractTo == "" {
+		extractTo = freeDirectory(filepath.Join(filepath.Dir(a.path), strings.TrimSuffix(name, filepath.Ext(name))))
+	}
+
+	if a.beginImport(w, r, upload, extractTo, false, true) {
+		upload = "" // The import job deletes it when done.
+	}
+}
+
+func saveUpload(directory string, source io.Reader) (string, error) {
+	file, err := os.CreateTemp(directory, ".snaparser-upload-*.zip")
+	if err != nil {
+		return "", err
+	}
+
+	_, copyErr := io.Copy(file, source)
+	closeErr := file.Close()
+
+	if err := errors.Join(copyErr, closeErr); err != nil {
+		os.Remove(file.Name())
+
+		return "", err
+	}
+
+	return file.Name(), nil
+}
+
+// freeDirectory returns path, or path-2, path-3, ... if it already exists, so
+// uploading a zip again never collides with an earlier extraction.
+func freeDirectory(path string) string {
+	candidate := path
+
+	for i := 2; ; i++ {
+		if _, err := os.Lstat(candidate); errors.Is(err, os.ErrNotExist) {
+			return candidate
+		}
+
+		candidate = fmt.Sprintf("%s-%d", path, i)
+	}
+}
+
+// beginImport starts importing directory, an export folder or .zip. A zip is
+// extracted to extractTo, or beside the zip when extractTo is empty. An
+// uploaded zip is deleted when the import finishes. It reports whether a new
+// import job took ownership of directory.
+func (a *Archive) beginImport(w http.ResponseWriter, r *http.Request, directory, extractTo string, rebuild, uploaded bool) bool {
 	a.mu.Lock()
 
 	if a.closed {
@@ -381,7 +550,7 @@ func (a *Archive) beginImport(w http.ResponseWriter, r *http.Request, directory 
 
 		http.Error(w, "Archive is shutting down.", http.StatusServiceUnavailable)
 
-		return
+		return false
 	}
 
 	if a.job != nil && a.job.running {
@@ -391,7 +560,7 @@ func (a *Archive) beginImport(w http.ResponseWriter, r *http.Request, directory 
 
 		http.Redirect(w, r, target, http.StatusSeeOther)
 
-		return
+		return false
 	}
 
 	if rebuild {
@@ -401,9 +570,9 @@ func (a *Archive) beginImport(w http.ResponseWriter, r *http.Request, directory 
 	if strings.TrimSpace(directory) == "" {
 		a.mu.Unlock()
 
-		http.Error(w, "Select an export folder first.", http.StatusBadRequest)
+		http.Error(w, "Select an export folder or .zip first.", http.StatusBadRequest)
 
-		return
+		return false
 	}
 
 	id := uint64(1)
@@ -414,15 +583,22 @@ func (a *Archive) beginImport(w http.ResponseWriter, r *http.Request, directory 
 
 	a.job = &archiveJob{id: id, running: true, stage: "Reading and validating export files", done: make(chan struct{})}
 
-	a.selection, a.problem = directory, ""
+	a.selection, a.extractTo, a.problem = directory, strings.TrimSpace(extractTo), ""
+
+	if uploaded {
+		// The temporary upload path means nothing to the user.
+		a.selection, a.extractTo = "", ""
+	}
 
 	a.workers.Add(1)
 
 	a.mu.Unlock()
 
-	go a.importFolder(directory)
+	go a.importFolder(directory, strings.TrimSpace(extractTo), uploaded)
 
 	http.Redirect(w, r, "/setup?job="+strconv.FormatUint(id, 10), http.StatusSeeOther)
+
+	return true
 }
 
 func (a *Archive) setStage(stage string) {
@@ -433,10 +609,14 @@ func (a *Archive) setStage(stage string) {
 	a.mu.Unlock()
 }
 
-func (a *Archive) importFolder(directory string) {
+func (a *Archive) importFolder(directory, extractTo string, uploaded bool) {
 	defer a.workers.Done()
 
-	err := a.loadFolder(directory)
+	err := a.loadFolder(directory, extractTo)
+
+	if uploaded {
+		os.Remove(directory)
+	}
 
 	a.mu.Lock()
 
@@ -453,10 +633,21 @@ func (a *Archive) importFolder(directory string) {
 	close(a.job.done)
 }
 
-func (a *Archive) loadFolder(directory string) error {
+func (a *Archive) loadFolder(directory, extractTo string) error {
 	if err := a.ctx.Err(); err != nil {
 		return err
 	}
+
+	if parser.IsZipExport(directory) {
+		a.setStage("Extracting the zip export")
+	}
+
+	directory, err := parser.ResolveExport(a.ctx, directory, extractTo)
+	if err != nil {
+		return fmt.Errorf("Could not open this export: %w", err)
+	}
+
+	a.setStage("Reading and validating export files")
 
 	backup, err := parser.LoadBackup(directory)
 	if err != nil {
@@ -512,7 +703,7 @@ func (a *Archive) loadFolder(directory string) error {
 
 	a.store, a.viewer, a.source = store, viewer, backup.ExportDirectory
 
-	a.selection = a.source
+	a.selection, a.extractTo = a.source, ""
 
 	a.mu.Unlock()
 

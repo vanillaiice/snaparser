@@ -2,12 +2,18 @@
 # CLI flags override these values. Relative paths use the working directory.
 
 # Leave empty to reuse an existing archive, or select an export in browser setup.
+# Either the unzipped export folder or the downloaded .zip.
 # A nonempty value imports this
 # export on every `serve` invocation, replacing the selected archive.
 # `import` requires a nonempty data path here or on the command line.
 data = ""
 
-# One archive database; attachments remain in the original export directory.
+# Where a .zip export is extracted. Empty: a folder beside the zip, named after
+# it (mydata.zip -> mydata/). An unchanged zip is not extracted again; any other
+# existing nonempty folder is refused. Ignored when data is a folder.
+extract_to = ""
+
+# One archive database; attachments remain in the (extracted) export directory.
 db = "snaparser.db"
 
 [server]
