@@ -40,9 +40,17 @@ Download and unzip your Snapchat export by following the guide on Snapchat's
 Start the browser without supplying paths:
 
 ```sh
-$ snaparser serve
+$ snaparser
 # http://127.0.0.1:8080
 ```
+Running `snaparser` with no command is the same as `snaparser serve`, and it also
+opens your web browser. **Windows:** double-click `snaparser.exe`; a console
+window starts the server (close it to stop). **macOS:** double-click
+`Snaparser.command` from the release archive (if blocked, right-click → Open the
+first time). **Linux:** run the binary or double-click it in your file manager.
+The database `snaparser.db` is created next to the program. Use
+`snaparser serve` (which does not open a browser unless you pass `--open`) for
+scripts.
 If there is no existing archive, the browser opens setup with an in-page folder
 browser.
 Browse to the unzipped Snapchat export and click **Use this folder**, or enter
@@ -172,7 +180,7 @@ TOML support uses [urfave/cli's official value-source integration](https://cli.u
 - `--read-header-timeout`, `--read-timeout`, `--write-timeout`,
   `--idle-timeout`, `--shutdown-timeout`: override the matching `[server]`
   duration setting (`serve` only).
-- `--version`: print the application version (`2.0.0`).
+- `--version`: print the application version (`2.0.1`).
 - `--help`: show command-specific help.
 
 ## Architecture
@@ -266,13 +274,13 @@ storage can be implemented; their contents are not stored or displayed.
 ## Release preparation
 
 `make release` runs the checks and creates archives for Linux, macOS, and Windows
-on amd64 and arm64 under `dist/v2.0.0/`, including documentation, the example TOML,
+on amd64 and arm64 under `dist/v2.0.1/`, including documentation, the example TOML,
 licenses, screenshots, the fictional demo export, and `SHA256SUMS`. Packaging lives
 entirely in the Makefile and requires Go 1.26 or newer, Make, `tar`, `zip`, and
 either `sha256sum` or `shasum`. Normal builds need only Go.
 
 See [RELEASING.md](RELEASING.md) for the release procedure and
-[CHANGELOG.md](CHANGELOG.md) for the 2.0.0 release notes. The tag workflow creates
+[CHANGELOG.md](CHANGELOG.md) for the 2.0.1 release notes. The tag workflow creates
 a **draft** GitHub release for review; building locally does not publish anything.
 
 ## Author(s)

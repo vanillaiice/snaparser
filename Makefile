@@ -53,6 +53,9 @@ release: check
 				mkdir -p "$$package/$$(dirname "$$file")"; \
 				cp "$$file" "$$package/$$file"; \
 			done; \
+			if [ "$$system" = darwin ]; then \
+				cp Snaparser.command "$$package/Snaparser.command"; \
+			fi; \
 			if [ "$$system" = windows ]; then \
 				(cd "$$staging" && zip -q -r "$$name.zip" "$$name"); \
 				mv "$$staging/$$name.zip" "$$release_dir/"; \

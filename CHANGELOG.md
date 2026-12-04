@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+### Added
+
+- Running `snaparser` with no command now serves the archive and opens the
+  browser, so double-clicking the binary works on Windows. macOS release
+  archives include a double-clickable `Snaparser.command`. `serve` gains `--open`.
+
 ## 2.0.0
 
 ### Added

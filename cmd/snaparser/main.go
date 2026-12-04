@@ -4,10 +4,12 @@ Snaparser imports Snapchat JSON exports and serves an embedded archive browser.
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -21,11 +23,19 @@ import (
 	"github.com/vanillaiice/snaparser/v2/parser"
 )
 
-const version = "2.0.0"
+const version = "2.0.1"
 
 func main() {
 	if err := newApp().Run(context.Background(), os.Args); err != nil {
-		log.Fatal(err)
+		log.Print(err)
+
+		// A double-clicked binary has no arguments and its console closes on exit.
+		if len(os.Args) == 1 {
+			fmt.Fprint(os.Stderr, "\nPress Enter to close...")
+			_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
+		}
+
+		os.Exit(1)
 	}
 }
 
@@ -39,13 +49,14 @@ func newApp() *cli.Command {
 		Suggest: true,
 		Version: version,
 		Authors: []any{"vanillaiice <vanillaiice1@proton.me>"},
-		Usage:   "browse and search a local Snapchat export",
-		Flags: []cli.Flag{
+		Usage:   "browse and search a local Snapchat export (serves the archive when run without a command)",
+		Flags: append([]cli.Flag{
 			&cli.StringFlag{
 				Name: "config", Aliases: []string{"c"}, Value: defaultConfigFile,
 				Destination: &configPath, Usage: "TOML configuration file (optional at the default path)",
 			},
-		},
+		}, serveFlags(source, true, true)...),
+		Action: serve,
 		Before: func(ctx context.Context, c *cli.Command) (context.Context, error) {
 			return ctx, validateConfig(configPath, c.IsSet("config"))
 		},
@@ -60,32 +71,55 @@ func newApp() *cli.Command {
 				Action: importCommand,
 			},
 			{
-				Name:  "serve",
-				Usage: "browse an imported archive in the embedded web frontend",
-				Flags: []cli.Flag{
-					databaseFlag(source("db")),
-					&cli.StringFlag{Name: "data", Sources: source("data"), Usage: "import this export before serving (replaces the selected archive)"},
-					&cli.StringFlag{
-						Name: "listen", Value: "127.0.0.1:8080", Sources: source("server.listen"),
-						Usage: "HTTP listen address",
-						Validator: func(address string) error {
-							if strings.TrimSpace(address) == "" {
-								return errors.New("listen address must not be empty")
-							}
-
-							return nil
-						},
-					},
-					timeoutFlag("read-header-timeout", 5*time.Second, source),
-					timeoutFlag("read-timeout", 15*time.Second, source),
-					timeoutFlag("write-timeout", 30*time.Second, source),
-					timeoutFlag("idle-timeout", 60*time.Second, source),
-					timeoutFlag("shutdown-timeout", 5*time.Second, source),
-				},
+				Name:   "serve",
+				Usage:  "browse an imported archive in the embedded web frontend",
+				Flags:  serveFlags(source, false, false),
 				Action: serve,
 			},
 		},
 	}
+}
+
+// serveFlags returns the server flags. The root command (run with no subcommand,
+// e.g. by double-clicking the binary) uses local flags so they do not leak into
+// import, and opens the browser by default.
+func serveFlags(source func(string) cli.ValueSourceChain, local, open bool) []cli.Flag {
+	flags := []cli.Flag{
+		databaseFlag(source("db")),
+		&cli.StringFlag{Name: "data", Sources: source("data"), Usage: "import this export before serving (replaces the selected archive)"},
+		&cli.StringFlag{
+			Name: "listen", Value: "127.0.0.1:8080", Sources: source("server.listen"),
+			Usage: "HTTP listen address",
+			Validator: func(address string) error {
+				if strings.TrimSpace(address) == "" {
+					return errors.New("listen address must not be empty")
+				}
+
+				return nil
+			},
+		},
+		timeoutFlag("read-header-timeout", 5*time.Second, source),
+		timeoutFlag("read-timeout", 15*time.Second, source),
+		timeoutFlag("write-timeout", 30*time.Second, source),
+		timeoutFlag("idle-timeout", 60*time.Second, source),
+		timeoutFlag("shutdown-timeout", 5*time.Second, source),
+		&cli.BoolFlag{Name: "open", Value: open, Usage: "open the archive in the default web browser once the server is listening"},
+	}
+
+	if local {
+		for _, flag := range flags {
+			switch f := flag.(type) {
+			case *cli.StringFlag:
+				f.Local = true
+			case *cli.DurationFlag:
+				f.Local = true
+			case *cli.BoolFlag:
+				f.Local = true
+			}
+		}
+	}
+
+	return flags
 }
 
 func importArchive(ctx context.Context, directory, path string) (int, error) {
@@ -169,9 +203,22 @@ func serve(ctx context.Context, c *cli.Command) error {
 		}
 	}()
 
-	log.Printf("Snaparser archive: http://%s", server.Addr)
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
 
-	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	url := "http://" + listener.Addr().String()
+
+	log.Printf("Snaparser archive: %s (press Ctrl+C or close this window to stop)", url)
+
+	if c.Bool("open") {
+		if err := openBrowser(url); err != nil {
+			log.Printf("Could not open a browser automatically: %v", err)
+		}
+	}
+
+	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 
