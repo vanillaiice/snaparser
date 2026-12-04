@@ -1,5 +1,10 @@
 # Snaparser
 
+[![Latest release](https://img.shields.io/github/v/release/vanillaiice/snaparser)](https://github.com/vanillaiice/snaparser/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/vanillaiice/snaparser/total)](https://github.com/vanillaiice/snaparser/releases)
+[![GitHub stars](https://img.shields.io/github/stars/vanillaiice/snaparser?style=flat)](https://github.com/vanillaiice/snaparser/stargazers)
+[![Go Reference](https://pkg.go.dev/badge/github.com/vanillaiice/snaparser/v2.svg)](https://pkg.go.dev/github.com/vanillaiice/snaparser/v2)
+
 Snaparser turns Snapchat exports into a searchable local archive.
 The parser, SQLite database, and HTMX frontend run in one Go binary.
 
