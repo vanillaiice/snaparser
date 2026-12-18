@@ -6,7 +6,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/vanillaiice/snaparser/v2.svg)](https://pkg.go.dev/github.com/vanillaiice/snaparser/v2)
 
 Snaparser turns Snapchat exports into a searchable local archive.
-The parser, SQLite database, and HTMX frontend run in one Go binary.
+The parser, SQLite database, and HTMX frontend all run in one Go binary.
 
 ![Snaparser chats dummy conversation and route-map attachment](docs/screenshots/chats.png)
 
@@ -25,7 +25,7 @@ $ python3 -m http.server --directory data/
 ```
 > with data holding the content of your unzipped data
 
-If you want a more powerful ui, continue reading...
+If you want a more powerful solution, continue reading...
 
 ## Installation
 
@@ -49,14 +49,20 @@ Start the browser without supplying paths:
 $ snaparser
 # http://127.0.0.1:8080
 ```
+
 Running `snaparser` with no command is the same as `snaparser serve`, and it also
-opens your web browser. **Windows:** double-click `snaparser.exe`; a console
+opens your web browser.
+
+**Windows:** double-click `snaparser.exe`; a console
 window starts the server (close it to stop). **macOS:** double-click
 `Snaparser.command` from the release archive (if blocked, right-click → Open the
-first time). **Linux:** run the binary or double-click it in your file manager.
+first time).
+
+**Linux:** run the binary or double-click it in your file manager.
 The database `snaparser.db` is created next to the program. Use
 `snaparser serve` (which does not open a browser unless you pass `--open`) for
 scripts.
+
 If there is no existing archive, the browser opens setup. Choose the `.zip` you
 downloaded from Snapchat and click **Open archive**. Snaparser unzips it into a
 new folder named after the zip, next to the database, and opens the archive when
