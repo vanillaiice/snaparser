@@ -5,19 +5,27 @@
       "Display Name": "Jotaro Kujo"
     },
     {
-      "Date": "2026-03-26 18:00:00 UTC",
+      "Date": "2026-03-25 04:10:00 UTC",
       "Display Name": "Jotaro | Cairo trip"
+    },
+    {
+      "Date": "2026-04-01 18:05:00 UTC",
+      "Display Name": "Jotaro | home soon"
     }
   ],
   "Email Change": [
     {
       "Date": "2026-03-20 09:02:00 UTC",
       "Email Address": "jotaro@example.com"
+    },
+    {
+      "Date": "2026-03-28 03:30:00 UTC",
+      "Email Address": "jotaro.travel@example.com"
     }
   ],
   "Password Change": [
     {
-      "Date": "2026-03-29 11:00:00 UTC"
+      "Date": "2026-03-28 03:35:00 UTC"
     }
   ],
   "Snapchat Linked To Bitmoji": [
@@ -29,7 +37,7 @@
     {
       "Date": "2026-04-01 18:00:00 UTC",
       "Status": "COMPLETED",
-      "Email Address": "jotaro@example.com"
+      "Email Address": "jotaro.travel@example.com"
     }
   ]
 }

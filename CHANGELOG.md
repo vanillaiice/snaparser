@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.1
+
+### Changed
+
+- The JoJo demo export now tells a day-by-day Egypt trip, with personalised chats,
+  calls, snaps, friends and account data, and twelve real, freely licensed
+  photographs attached to the conversations (credits in
+  `examples/jojo/chat_media/CREDITS.md`). Screenshots were retaken.
+- The demo export is now an optional separate download,
+  `snaparser_<version>_demo.zip`, importable directly with `--data`, instead of
+  being copied into all six platform archives. Those archives are about 2 MB
+  smaller.
+
 ## 2.1.0
 
 ### Added

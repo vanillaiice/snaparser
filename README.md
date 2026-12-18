@@ -133,22 +133,21 @@ server integration and view behavior.
 
 ## Demo and screenshots
 
-The screenshots use a completely fictional export included in every release
-archive under `examples/jojo/`. Download and extract an archive from
-[releases](https://github.com/vanillaiice/snaparser/releases), then run this from
-the extracted directory to try its conversations, friends, snaps, calls, and
-account details:
+The screenshots use a completely fictional export. It is optional: it ships as a
+separate download, `snaparser_<version>_demo.zip`, on the
+[releases](https://github.com/vanillaiice/snaparser/releases) page, and is not
+inside the platform archives. Download it, then point `serve` at the zip to try
+its conversations, friends, snaps, calls, and account details:
 
 ```sh
-./snaparser serve --data ./examples/jojo --db ./jojo-demo.db
+./snaparser serve --data ./snaparser_2.1.1_demo.zip --db ./jojo-demo.db
 # http://127.0.0.1:8080 — select stardust.crusaders
 ```
 
-On Windows, use `.\snaparser.exe` in place of `./snaparser`. The demo uses a
-separate database. Keep `examples/jojo/` in place while browsing its attachments.
-The export is not embedded in the binary; users who installed with `go install`
-can download a release archive to get the demo files. See
-[examples/jojo/README.md](examples/jojo/README.md) for source checkout instructions.
+On Windows, use `.\snaparser.exe` in place of `./snaparser`. The zip unpacks into
+a `snaparser_2.1.1_demo` folder beside it; keep that folder in place while
+browsing attachments. The demo uses a separate database. Source checkouts can
+use `examples/jojo/` directly; see [examples/jojo/README.md](examples/jojo/README.md).
 
 ## Configuration
 
@@ -210,7 +209,7 @@ TOML support uses [urfave/cli's official value-source integration](https://cli.u
 - `--read-header-timeout`, `--read-timeout`, `--write-timeout`,
   `--idle-timeout`, `--shutdown-timeout`: override the matching `[server]`
   duration setting (`serve` only).
-- `--version`: print the application version (`2.1.0`).
+- `--version`: print the application version (`2.1.1`).
 - `--help`: show command-specific help.
 
 ## Architecture
@@ -304,13 +303,13 @@ storage can be implemented; their contents are not stored or displayed.
 ## Release preparation
 
 `make release` runs the checks and creates archives for Linux, macOS, and Windows
-on amd64 and arm64 under `dist/v2.1.0/`, including documentation, the example TOML,
-licenses, screenshots, the fictional demo export, and `SHA256SUMS`. Packaging lives
+on amd64 and arm64 under `dist/v2.1.1/`, including documentation, the example TOML,
+licenses, and screenshots, plus a separate demo zip and `SHA256SUMS`. Packaging lives
 entirely in the Makefile and requires Go 1.26 or newer, Make, `tar`, `zip`, and
 either `sha256sum` or `shasum`. Normal builds need only Go.
 
 See [RELEASING.md](RELEASING.md) for the release procedure and
-[CHANGELOG.md](CHANGELOG.md) for the 2.1.0 release notes. The tag workflow creates
+[CHANGELOG.md](CHANGELOG.md) for the 2.1.1 release notes. The tag workflow creates
 a **draft** GitHub release for review; building locally does not publish anything.
 
 ## Author(s)

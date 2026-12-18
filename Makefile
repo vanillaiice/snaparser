@@ -5,9 +5,10 @@ RELEASE_VERSION ?= $(VERSION)
 RELEASE_DIR ?= dist/v$(VERSION)
 RELEASE_FILES := README.md LICENSE CHANGELOG.md RELEASING.md snaparser.example.toml \
 	frontend/README.md frontend/assets/HTMX-LICENSE \
-	$(wildcard docs/screenshots/*.png) \
-	examples/jojo/README.md $(wildcard examples/jojo/json/*.json) \
-	$(wildcard examples/jojo/chat_media/*)
+	$(wildcard docs/screenshots/*.png)
+# The fictional demo export ships once, as its own zip, not inside every platform archive.
+DEMO_JSON := $(wildcard examples/jojo/json/*.json)
+DEMO_MEDIA := $(wildcard examples/jojo/chat_media/*)
 
 .PHONY: build test vet check release all os Windows Linux Darwin
 
@@ -65,6 +66,14 @@ release: check
 			fi; \
 		done; \
 	done; \
+	demo="snaparser_$(VERSION)_demo"; \
+	mkdir -p "$$staging/$$demo/json" "$$staging/$$demo/chat_media"; \
+	cp examples/jojo/README.md "$$staging/$$demo/README.md"; \
+	cp $(DEMO_JSON) "$$staging/$$demo/json/"; \
+	cp $(DEMO_MEDIA) "$$staging/$$demo/chat_media/"; \
+	echo "Packaging $$demo"; \
+	(cd "$$staging" && zip -q -r "$$demo.zip" "$$demo"); \
+	mv "$$staging/$$demo.zip" "$$release_dir/"; \
 	(cd "$$release_dir" && checksum snaparser_$(VERSION)_*.tar.gz snaparser_$(VERSION)_*.zip) > "$$staging/SHA256SUMS"; \
 	mv "$$staging/SHA256SUMS" "$$release_dir/"; \
 	echo "Release archives and SHA256SUMS are ready in $$release_dir"

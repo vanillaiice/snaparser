@@ -13,15 +13,15 @@
   "Engagement": [
     {
       "Event": "Chats sent",
-      "Occurrences": 119
+      "Occurrences": 40
     },
     {
       "Event": "Snaps sent",
-      "Occurrences": 52
+      "Occurrences": 23
     },
     {
       "Event": "Stories viewed",
-      "Occurrences": 28
+      "Occurrences": 31
     },
     {
       "Event": "Calls started",
@@ -33,57 +33,72 @@
       "Channel Name": "Speedwagon field notes"
     },
     {
-      "Channel Name": "Morioh weekend guide"
+      "Channel Name": "Cairo after sunset"
     },
     {
       "Channel Name": "Marine biology minute"
     },
     {
-      "Channel Name": "Cairo after sunset"
+      "Channel Name": "Pyramids in 4K"
+    },
+    {
+      "Channel Name": "Slow travel: Upper Egypt"
+    },
+    {
+      "Channel Name": "Morioh weekend guide"
     }
   ],
   "Ads You Interacted With": [
     {
       "Advertiser Name": "Speedwagon Travel Supply",
-      "Date": "2026-03-28"
+      "Date": "2026-03-23"
+    },
+    {
+      "Advertiser Name": "Nile Sailing Co.",
+      "Date": "2026-03-29"
+    },
+    {
+      "Advertiser Name": "Cairo Pastry Trail",
+      "Date": "2026-03-30"
     }
   ],
   "Breakdown of Time Spent on App": [
-    "Chat: 48 minutes",
-    "Camera: 12 minutes",
-    "Stories: 9 minutes",
-    "Calls: 16 minutes"
+    "Chat: 52 minutes",
+    "Camera: 19 minutes",
+    "Stories: 11 minutes",
+    "Calls: 77 minutes"
   ],
   "Content Categories": [
     "Travel",
     "Marine biology",
-    "Adventure",
-    "Coffee",
-    "Music",
     "Photography",
+    "Architecture",
     "History",
-    "Art",
+    "Coffee",
     "Food",
     "Maps",
-    "Wildlife",
-    "Architecture"
+    "Desert landscapes",
+    "Arcade games",
+    "Street cats"
   ],
   "Interactions": {
     "Web Interactions": [
       "speedwagon.example.com/field-notes",
-      "morioh.example.com/weekend",
       "cairo.example.com/transit",
-      "marine-biology.example.com/journals",
       "travel.example.com/offline-maps",
       "bakery.example.com/menu",
       "foundation.example.com/receipts",
-      "hotel.example.com/booking"
+      "hotel.example.com/booking",
+      "trains.example.com/luxor-aswan",
+      "nile-sailing.example.com/felucca"
     ],
     "App Interactions": [
       "Offline maps opened",
       "Travel checklist saved",
       "Foundation expenses submitted",
-      "Group route shared"
+      "Group route shared",
+      "Story posted: Giza",
+      "Memory pinned: Abu Simbel desert road"
     ]
   },
   "Mobile Ad Id": "00000000-0000-4000-8000-000000000001"
