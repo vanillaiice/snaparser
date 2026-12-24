@@ -32,6 +32,18 @@ instead of inside every archive; `snaparser serve --data` can import it directly
 Only explicitly listed release files are
 packaged; private exports, databases, and local configuration are excluded.
 
+The desktop app is built by the release workflow, not by `make release`, since
+disk images need macOS. It adds:
+
+| Platform | Architectures | Format |
+| --- | --- | --- |
+| Linux | amd64, arm64 | `.deb`, `.rpm`, `.tar.gz` with `install.sh` |
+| macOS | universal | `.dmg` |
+| Windows | amd64, arm64 | installer (`.exe`) |
+
+`desktop/README.md` tells how to build these yourself. They are not signed with a
+paid certificate, so macOS and Windows warn before the first launch.
+
 Verify the checksums and run the binary from the archive for your platform:
 
 ```sh
@@ -58,7 +70,8 @@ git push origin v2.1.2
 
 Pushing a version tag triggers `.github/workflows/release.yml`. It reruns the
 checks, verifies the tag matches the version compiled into the CLI, builds the
-archives and checksums, and attaches them to a draft GitHub release using
+archives, tests and packages the desktop app on all three systems, and attaches
+everything, with checksums, to a draft GitHub release using
 `CHANGELOG.md` as the release notes. No extra repository secret is required;
 the workflow uses the repository's `GITHUB_TOKEN` with release write permission.
 
@@ -67,7 +80,8 @@ GitHub. The workflow leaves the release as a draft.
 
 ## Subsequent releases
 
-Update the version constant, add the new changelog entry, and update the README's
+Update the version constant and the same version in `desktop/mygo.json` (a test
+compares them), add the new changelog entry, and update the README's
 versioned examples. The Makefile reads the version from the CLI source;
 `RELEASE_VERSION` can assert the expected version but cannot change the binary's
 version. Set `RELEASE_DIR` to choose a different output directory. CI checks the

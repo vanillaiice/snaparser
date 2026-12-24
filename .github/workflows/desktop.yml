@@ -1,0 +1,80 @@
+name: Desktop
+
+# Tests and packages the desktop app, for CI and for releases.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: desktop
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version: stable
+          cache: true
+          cache-dependency-path: desktop/go.sum
+      - name: Install GTK and a virtual display
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-1 mesa-vulkan-drivers xvfb
+      - run: go mod verify
+      - run: go vet . && go tool mygo vet .
+      - run: go test -count=1 .
+      - name: Open the demo in the real app
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} ./smoke.sh
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: screenshots-${{ runner.os }}
+          path: |
+            desktop/smoke/*.png
+            desktop/smoke/app.log
+
+  package:
+    name: package (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest, platform: darwin/universal }
+          - { name: Windows, os: ubuntu-latest, platform: "windows/amd64,windows/arm64" }
+          - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version: stable
+          cache: true
+          cache-dependency-path: desktop/go.sum
+      - name: Install NSIS for the Windows installers
+        if: matrix.name == 'Windows'
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: go tool mygo build -platform "${{ matrix.platform }}"
+      - name: Collect the downloads
+        run: |
+          mkdir build/release
+          find build -mindepth 2 -maxdepth 2 -type f \
+            \( -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) \
+            -exec cp {} build/release/ \;
+          ls -l build/release
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: desktop-${{ matrix.name }}
+          path: desktop/build/release/*
+          if-no-files-found: error

@@ -1,0 +1,18 @@
+{
+  "name": "Snaparser",
+  "slug": "snaparser-desktop",
+  "identifier": "io.github.vanillaiice.snaparser",
+  "version": "2.1.2",
+  "copyright": "© 2026 vanillaiice",
+  "license": "BSD-3-Clause",
+  "icon": "icon.png",
+  "out": "build",
+  "linux": {
+    "maintainer": "vanillaiice <vanillaiice@users.noreply.github.com>",
+    "comment": "Browse your Snapchat export",
+    "categories": ["Utility"],
+    "webview": false,
+    "command": "snaparser-desktop",
+    "formats": ["deb", "rpm"]
+  }
+}

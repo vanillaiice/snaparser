@@ -34,3 +34,8 @@ data
 # Local configuration and release artifacts
 snaparser.toml
 dist/
+
+# Desktop app builds; its configuration is kept.
+!desktop/mygo.json
+desktop/build/
+desktop/smoke/

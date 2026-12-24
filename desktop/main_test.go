@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -560,5 +561,28 @@ func TestPlaceholdersSayWhatIsMissing(t *testing.T) {
 
 	if len(items) != 2 {
 		t.Errorf("%d messages", len(items))
+	}
+}
+
+// One tag releases the command-line program and the app.
+func TestVersionMatchesCommandLine(t *testing.T) {
+	config, err := os.ReadFile("mygo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var app struct{ Version string }
+
+	if err := json.Unmarshal(config, &app); err != nil {
+		t.Fatal(err)
+	}
+
+	source, err := os.ReadFile("../cmd/snaparser/main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(source), fmt.Sprintf("const version = %q", app.Version)) {
+		t.Errorf("mygo.json has version %s; cmd/snaparser/main.go another", app.Version)
 	}
 }

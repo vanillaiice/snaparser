@@ -8,10 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  cli:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-go@v7.0.0
@@ -22,11 +20,37 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: RELEASE_VERSION="${RELEASE_TAG#v}" make release
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cli
+          path: |
+            dist/*/*.tar.gz
+            dist/*/*.zip
+          if-no-files-found: error
+
+  desktop:
+    uses: ./.github/workflows/desktop.yml
+
+  draft:
+    needs: [cli, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: "{cli,desktop-*}"
+          path: release
+          merge-multiple: true
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" "dist/$RELEASE_TAG/"* \
+          find release -mindepth 2 -type f -exec mv {} release/ \;
+          find release -mindepth 1 -type d -empty -delete
+          (cd release && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+          gh release create "$RELEASE_TAG" release/* \
             --verify-tag --draft --title "Snaparser $RELEASE_TAG" \
             --notes-file CHANGELOG.md
