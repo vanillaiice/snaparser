@@ -1,6 +1,6 @@
 # Releasing Snaparser
 
-The current release version is `2.1.1`, defined once in
+The current release version is `2.1.2`, defined once in
 `cmd/snaparser/main.go`. Release preparation creates local artifacts; publishing
 is a separate step after reviewing the draft release.
 
@@ -24,10 +24,10 @@ make release
 | macOS (`darwin`) | amd64, arm64 | `.tar.gz` |
 | Windows | amd64, arm64 | `.zip` |
 
-Artifacts are named `snaparser_2.1.1_<os>_<arch>` and placed in `dist/v2.1.1/`.
+Artifacts are named `snaparser_2.1.2_<os>_<arch>` and placed in `dist/v2.1.2/`.
 Each archive includes the binary, README and screenshots, changelog, example TOML,
 project license, and frontend documentation/license. The fictional JoJo demo
-export (about 2 MB with photos) is published once as `snaparser_2.1.1_demo.zip`
+export (about 2 MB with photos) is published once as `snaparser_2.1.2_demo.zip`
 instead of inside every archive; `snaparser serve --data` can import it directly.
 Only explicitly listed release files are
 packaged; private exports, databases, and local configuration are excluded.
@@ -35,7 +35,7 @@ packaged; private exports, databases, and local configuration are excluded.
 Verify the checksums and run the binary from the archive for your platform:
 
 ```sh
-cd dist/v2.1.1
+cd dist/v2.1.2
 sha256sum -c SHA256SUMS
 # macOS: shasum -a 256 -c SHA256SUMS
 ```
@@ -51,9 +51,9 @@ platform remain useful before publishing.
 When the reviewed commit is ready:
 
 ```sh
-git tag -a v2.1.1 -m "Snaparser v2.1.1"
+git tag -a v2.1.2 -m "Snaparser v2.1.2"
 git push origin master
-git push origin v2.1.1
+git push origin v2.1.2
 ```
 
 Pushing a version tag triggers `.github/workflows/release.yml`. It reruns the

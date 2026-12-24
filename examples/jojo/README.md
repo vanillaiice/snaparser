@@ -10,12 +10,12 @@ The demo is an optional download, `snaparser_<version>_demo.zip`, on the
 releases page. It is not inside the platform archives. Import it directly:
 
 ```sh
-./snaparser serve --data ./snaparser_2.1.1_demo.zip --db ./jojo-demo.db
+./snaparser serve --data ./snaparser_2.1.2_demo.zip --db ./jojo-demo.db
 # Open http://127.0.0.1:8080 and select stardust.crusaders.
 ```
 
 On Windows, use `.\snaparser.exe` in place of `./snaparser`. The zip unpacks into
-a `snaparser_2.1.1_demo` folder beside it. Keep that folder in place while
+a `snaparser_2.1.2_demo` folder beside it. Keep that folder in place while
 browsing attachments. The demo is not embedded in the executable.
 
 From the repository root of a source checkout:

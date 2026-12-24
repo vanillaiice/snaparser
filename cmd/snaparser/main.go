@@ -23,7 +23,7 @@ import (
 	"github.com/vanillaiice/snaparser/v2/parser"
 )
 
-const version = "2.1.1"
+const version = "2.1.2"
 
 func main() {
 	if err := newApp().Run(context.Background(), os.Args); err != nil {
