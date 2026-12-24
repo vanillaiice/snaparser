@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- The server now refuses requests addressed to unknown host names. Previously, a
+  malicious website could use DNS rebinding to read the archive through your
+  browser while Snaparser was running. `localhost` and IP addresses work as
+  before. If you open Snaparser under another name, such as a LAN name or behind
+  a reverse proxy, add it to `--allowed-hosts` or `allowed_hosts` under `[server]`.
+
 ## 2.1.1
 
 ### Changed

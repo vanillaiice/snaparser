@@ -42,6 +42,7 @@ func captureServe(t *testing.T, args ...string) map[string]any {
 		command.Action = func(_ context.Context, c *cli.Command) error {
 			values = map[string]any{
 				"db": c.String("db"), "data": c.String("data"), "extract-to": c.String("extract-to"), "listen": c.String("listen"),
+				"allowed-hosts":       c.String("allowed-hosts"),
 				"read-header-timeout": c.Duration("read-header-timeout"), "read-timeout": c.Duration("read-timeout"),
 				"write-timeout": c.Duration("write-timeout"), "idle-timeout": c.Duration("idle-timeout"),
 				"shutdown-timeout": c.Duration("shutdown-timeout"),
@@ -71,7 +72,7 @@ func TestConfigurationDefaultsAndExample(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	want := map[string]any{
-		"db": "snaparser.db", "data": "", "extract-to": "", "listen": "127.0.0.1:8080",
+		"db": "snaparser.db", "data": "", "extract-to": "", "listen": "127.0.0.1:8080", "allowed-hosts": "",
 		"read-header-timeout": 5 * time.Second, "read-timeout": 15 * time.Second,
 		"write-timeout": 30 * time.Second, "idle-timeout": 60 * time.Second, "shutdown-timeout": 5 * time.Second,
 	}
@@ -95,6 +96,7 @@ data = "export.zip"
 extract_to = "extracted"
 [server]
 listen = "localhost:9000"
+allowed_hosts = "nas.lan, archive.example.com"
 read_header_timeout = "2s"
 read_timeout = "3s"
 write_timeout = "0s"
@@ -106,7 +108,7 @@ shutdown_timeout = "9s"
 		got := captureServe(t, args...)
 
 		want := map[string]any{
-			"db": "configured.db", "data": "export.zip", "extract-to": "extracted", "listen": "localhost:9000",
+			"db": "configured.db", "data": "export.zip", "extract-to": "extracted", "listen": "localhost:9000", "allowed-hosts": "nas.lan, archive.example.com",
 			"read-header-timeout": 2 * time.Second, "read-timeout": 3 * time.Second,
 			"write-timeout": time.Duration(0), "idle-timeout": 2 * time.Minute, "shutdown-timeout": 9 * time.Second,
 		}
@@ -116,9 +118,9 @@ shutdown_timeout = "9s"
 		}
 	}
 
-	got := captureServe(t, "serve", "--config", config, "--db", "override.db", "--data=", "--extract-to", "elsewhere", "--listen", "127.0.0.1:1234", "--write-timeout", "45s")
+	got := captureServe(t, "serve", "--config", config, "--db", "override.db", "--data=", "--extract-to", "elsewhere", "--listen", "127.0.0.1:1234", "--allowed-hosts", "other.lan", "--write-timeout", "45s")
 
-	if got["db"] != "override.db" || got["data"] != "" || got["extract-to"] != "elsewhere" || got["listen"] != "127.0.0.1:1234" || got["write-timeout"] != 45*time.Second || got["idle-timeout"] != 2*time.Minute {
+	if got["db"] != "override.db" || got["data"] != "" || got["extract-to"] != "elsewhere" || got["listen"] != "127.0.0.1:1234" || got["allowed-hosts"] != "other.lan" || got["write-timeout"] != 45*time.Second || got["idle-timeout"] != 2*time.Minute {
 		t.Fatalf("CLI flags must override TOML and preserve other file settings: %+v", got)
 	}
 }

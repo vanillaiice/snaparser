@@ -172,6 +172,7 @@ db = "snaparser.db"
 
 [server]
 listen = "127.0.0.1:8080"
+allowed_hosts = ""
 read_header_timeout = "5s"
 read_timeout = "15s"
 write_timeout = "30s"
@@ -179,7 +180,11 @@ idle_timeout = "60s"
 shutdown_timeout = "5s"
 ```
 
-These are the defaults. The server binds to loopback. An empty `data` value
+These are the defaults. The server binds to loopback. It answers only requests
+addressed to `localhost`, an IP address, or the `listen` host, so that a website
+cannot read your archive through your browser (DNS rebinding). To open it under
+another name, such as a LAN name or a reverse proxy's domain, list the name in
+`allowed_hosts`, separated by commas. An empty `data` value
 reuses an existing database when serving, or opens browser setup if the selected
 database is missing or has no imported archive. A missing database is created
 after a valid export is chosen.
@@ -206,6 +211,8 @@ TOML support uses [urfave/cli's official value-source integration](https://cli.u
   folder beside the zip named after it. Ignored when `--data` is a folder.
 - `--db PATH`: SQLite archive, default `snaparser.db`.
 - `--listen ADDRESS`: viewer address, default `127.0.0.1:8080` (`serve` only).
+- `--allowed-hosts NAMES`: comma-separated host names to accept besides
+  `localhost`, IP addresses, and the listen host (`serve` only).
 - `--read-header-timeout`, `--read-timeout`, `--write-timeout`,
   `--idle-timeout`, `--shutdown-timeout`: override the matching `[server]`
   duration setting (`serve` only).

@@ -20,6 +20,11 @@ db = "snaparser.db"
 # Local access by default. Change explicitly to expose the server to a network.
 listen = "127.0.0.1:8080"
 
+# Extra host names to accept, comma separated, such as "nas.lan, archive.example.com".
+# localhost, IP addresses, and the listen host always work. Other names are refused
+# so that websites cannot read the archive through your browser (DNS rebinding).
+allowed_hosts = ""
+
 # Durations use Go syntax: 500ms, 30s, 2m, etc.
 # HTTP timeouts accept 0s to disable them; shutdown_timeout must be positive.
 read_header_timeout = "5s"

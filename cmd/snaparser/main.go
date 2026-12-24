@@ -100,6 +100,10 @@ func serveFlags(source func(string) cli.ValueSourceChain, local, open bool) []cl
 				return nil
 			},
 		},
+		&cli.StringFlag{
+			Name: "allowed-hosts", Sources: source("server.allowed_hosts"),
+			Usage: "comma-separated host names to accept besides localhost, IP addresses, and the listen host",
+		},
 		timeoutFlag("read-header-timeout", 5*time.Second, source),
 		timeoutFlag("read-timeout", 15*time.Second, source),
 		timeoutFlag("write-timeout", 30*time.Second, source),
@@ -184,7 +188,7 @@ func serve(ctx context.Context, c *cli.Command) error {
 	defer stop()
 
 	server := &http.Server{
-		Addr: c.String("listen"), Handler: viewer,
+		Addr: c.String("listen"), Handler: checkHost(viewer, c.String("listen"), c.String("allowed-hosts")),
 		ReadHeaderTimeout: c.Duration("read-header-timeout"),
 		ReadTimeout:       c.Duration("read-timeout"),
 		WriteTimeout:      c.Duration("write-timeout"),

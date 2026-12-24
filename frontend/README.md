@@ -46,6 +46,10 @@ defer archive.Close() // after the HTTP server shuts down
 mux.Handle("/", archive)
 ```
 
+The handlers accept any `Host` header, since only the embedding server knows its
+own names. The CLI refuses unknown ones to block DNS rebinding; do the same if
+you serve this handler on a loopback or private address.
+
 `OpenArchive` owns the database connection and background import jobs. It adds a
 setup screen with a path field and an immediately visible directory browser,
 plus an **Archive** button for switching exports and rebuilding from the currently

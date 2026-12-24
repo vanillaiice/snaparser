@@ -23,6 +23,7 @@ type fileConfig struct {
 	DB        string `toml:"db"`
 	Server    struct {
 		Listen            string `toml:"listen"`
+		AllowedHosts      string `toml:"allowed_hosts"`
 		ReadHeaderTimeout string `toml:"read_header_timeout"`
 		ReadTimeout       string `toml:"read_timeout"`
 		WriteTimeout      string `toml:"write_timeout"`
