@@ -4,8 +4,9 @@
 
 ### Added
 
-- A native desktop app for Linux, macOS and Windows, with the same sections as
-  the web app and no browser or local server. See `desktop/README.md`.
+- An experimental native desktop app for Linux, macOS and Windows, with the same
+  sections as the web app and no browser or local server. It is built with MyGo,
+  which is in beta and not stable yet. See `desktop/README.md`.
 
 ## 2.1.2
 

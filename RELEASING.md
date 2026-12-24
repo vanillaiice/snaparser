@@ -41,7 +41,8 @@ disk images need macOS. It adds:
 | macOS | universal | `.dmg` |
 | Windows | amd64, arm64 | installer (`.exe`) |
 
-`desktop/README.md` tells how to build these yourself. They are not signed with a
+`desktop/README.md` tells how to build these yourself. The app is experimental, as
+MyGo is in beta: say so in the release notes. The packages are not signed with a
 paid certificate, so macOS and Windows warn before the first launch.
 
 Verify the checksums and run the binary from the archive for your platform:

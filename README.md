@@ -7,6 +7,7 @@
 
 Snaparser turns Snapchat exports into a searchable local archive.
 The parser, SQLite database, and HTMX frontend all run in one Go binary.
+There is also an experimental [native desktop app](#desktop-app-experimental).
 
 ![Snaparser chats dummy conversation and route-map attachment](docs/screenshots/chats.png)
 
@@ -130,6 +131,26 @@ The browser includes:
 All sections support ordinary links and forms as well as HTMX navigation, with
 System, Light, and Dark themes. See [frontend/README.md](frontend/README.md) for
 server integration and view behavior.
+
+## Desktop app (experimental)
+
+`desktop/` has a native app for Linux, macOS and Windows with the same sections
+as the web app, and no browser or local server. It will be available from
+[releases](https://github.com/vanillaiice/snaparser/releases) after 2.1.2; until
+then, run it from source with Go 1.27.3 or newer:
+
+```sh
+cd desktop
+go run .
+```
+
+It is built with [MyGo](https://mygo.run), which is **still in beta and not
+stable yet**. Expect rough edges, and changes between versions. The web app and
+command line do not use MyGo and remain the stable way to use Snaparser.
+
+The app keeps its own archive in your user configuration folder and never changes
+your export. See [desktop/README.md](desktop/README.md) for details and known
+limits.
 
 ## Demo and screenshots
 

@@ -5,6 +5,12 @@ and importing exports. [MyGo](https://mygo.run) draws it on
 the GPU: there is no webview, HTML, or local server. It uses the `parser` and `db`
 packages directly.
 
+> [!WARNING]
+> **Experimental.** MyGo is in beta (this app pins `v1.0.0-beta.15`) and is not
+> stable yet: its API and behaviour can change in any version, and some problems
+> can only be fixed there. Keep your original export. For something stable, use
+> the web app, which does not depend on MyGo.
+
 ```sh
 cd desktop
 go run .                                                   # your archive, or the import screen
@@ -44,8 +50,15 @@ packages are not signed with a paid certificate. On macOS, after the first
 launch is refused, allow the app under System Settings → Privacy & Security. On
 Windows, choose **More info → Run anyway**.
 
-## Requirements
+## Requirements and known limits
 
-On Linux it needs GTK 4, and GStreamer with its H.264 plugins for video. Voice
-notes open in the system's player: MyGo's video player rejects files without a
-picture on Linux.
+- Linux needs GTK 4.14 or newer, and GStreamer with its H.264 plugins for video.
+- Voice notes open in the system's player: MyGo's video player rejects files
+  without a picture on Linux.
+- Table cells are copied one at a time, and names in the conversation list cannot
+  be selected.
+- It has been used mostly on Linux. On macOS and Windows, only the automated
+  checks have run it.
+- There are no automatic updates.
+- To upgrade MyGo, change its version in `go.mod`, read its release notes, then
+  run every check above.
