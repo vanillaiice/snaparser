@@ -35,6 +35,7 @@ jobs:
       - run: go vet . && go tool mygo vet .
       - run: go test -count=1 .
       - name: Open the demo in the real app
+        if: ${{ !cancelled() }}
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} ./smoke.sh
       - uses: actions/upload-artifact@v7.0.2
         if: always()

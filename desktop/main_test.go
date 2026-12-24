@@ -371,7 +371,8 @@ func copyDrag(t *testing.T, tt *ui.Tester, from, to string) string {
 	tt.Drag(ui.Point{X: first.X + 1, Y: first.Y + 3}, ui.Point{X: last.X + last.W + 5, Y: last.Y + last.H - 3})
 	tt.Key(ui.Cmd, ui.KeyC)
 
-	return tt.Clipboard()
+	// With some fonts the drag ends in the next, empty selection: a line break.
+	return strings.TrimSpace(tt.Clipboard())
 }
 
 func TestCopiesText(t *testing.T) {
