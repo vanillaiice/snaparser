@@ -4,9 +4,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
+
+// copySuffix ends the names ExtractZip gives different files listed in a zip
+// under one name.
+var copySuffix = regexp.MustCompile(` \(\d+\)$`)
 
 // MediaIndex maps chat media's date-and-ID filenames to their existing paths.
 // Its zero value is an empty index. Construct it once per export and reuse it
@@ -16,7 +21,8 @@ type MediaIndex struct {
 }
 
 // NewMediaIndex scans the supplied chat_media directory. Only regular files
-// named YYYY-MM-DD_<media ID>.<extension> are indexed. Paths retain the supplied
+// named YYYY-MM-DD_<media ID>.<extension> are indexed, " (2)" and the like
+// before the extension aside. Paths retain the supplied
 // directory prefix and actual extensions; multiple files for one key are kept
 // in filename order. A missing or unreadable directory returns an error.
 func NewMediaIndex(directory string) (MediaIndex, error) {
@@ -40,7 +46,7 @@ func NewMediaIndex(directory string) (MediaIndex, error) {
 			continue
 		}
 
-		key := strings.TrimSuffix(name, ext)
+		key := copySuffix.ReplaceAllString(strings.TrimSuffix(name, ext), "")
 
 		date, id, ok := strings.Cut(key, "_")
 

@@ -166,7 +166,7 @@
                 <a class="attachment-link" href="{{.URL}}" target="_blank" rel="noopener">{{if eq .Kind "download"}}Download attachment{{else}}Open attachment{{end}}</a>
               </div>
             {{end}}
-            {{if and (not .Text) (not .Attachments)}}<p class="media-placeholder"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>{{.MediaType}}</span><span class="media-note">{{if eq $.Section "snaps"}}Snap metadata{{else}}Attachment unavailable{{end}}</span></p>{{end}}
+            {{if and (not .Text) (not .Attachments)}}<p class="media-placeholder"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>{{.MediaType}}</span><span class="media-note">{{if eq $.Section "snaps"}}Snap metadata{{else if .MediaMissing}}Attachment unavailable{{else}}Content not in export{{end}}</span></p>{{end}}
           </div>
           {{if $.Query}}<a class="message-context-link" href="{{.ContextURL}}" hx-swap="outerHTML show:#message-{{.ID}}:top">View in conversation →</a>{{end}}
           {{if and (not $.Selected) (ne .From .ConversationName)}}<a class="message-conversation" href="{{.ConversationURL}}">{{.ConversationName}}</a>{{end}}

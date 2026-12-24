@@ -188,7 +188,7 @@ func TestSearchScopePaginationAndEscaping(t *testing.T) {
 
 	unsafe := get(h, fmt.Sprintf("/?conversation=%d", otherID))
 
-	if unsafe.Code != 200 || strings.Contains(unsafe.Body.String(), `<script>alert`) || !strings.Contains(unsafe.Body.String(), "&lt;script&gt;") || !strings.Contains(unsafe.Body.String(), "Attachment unavailable") {
+	if unsafe.Code != 200 || strings.Contains(unsafe.Body.String(), `<script>alert`) || !strings.Contains(unsafe.Body.String(), "&lt;script&gt;") || !strings.Contains(unsafe.Body.String(), "Content not in export") {
 		t.Fatal("message content should be escaped and missing media explained")
 	}
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -218,5 +219,74 @@ func TestResolveExportReturnsFoldersUnchanged(t *testing.T) {
 
 	if _, err := ResolveExport(context.Background(), filepath.Join(directory, "missing"), ""); err == nil {
 		t.Fatal("a missing export must fail")
+	}
+}
+
+func TestExtractZipKeepsDifferentFilesOfOneName(t *testing.T) {
+	extract := func(repeated string, contents ...string) (string, error) {
+		path := filepath.Join(t.TempDir(), "mydata.zip")
+
+		file, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		defer file.Close()
+
+		writer := zip.NewWriter(file)
+
+		for i, content := range append([]string{"{}"}, contents...) {
+			name := repeated
+
+			if i == 0 {
+				name = "json/account.json"
+			}
+
+			w, err := writer.Create(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := w.Write([]byte(content)); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+
+		return ExtractZip(context.Background(), path, "")
+	}
+
+	root, err := extract("chat_media/2016-02-02_video~zip-A.mp4", "one", "one", "two", "two", "three")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	index, err := NewMediaIndex(filepath.Join(root, "chat_media"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+
+	for _, path := range (Chat{Created: "2016-02-02 10:00:00 UTC", MediaIDS: "video~zip-A"}).ResolveMediaPaths(index) {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		got = append(got, string(content))
+	}
+
+	slices.Sort(got)
+
+	if !slices.Equal(got, []string{"one", "three", "two"}) {
+		t.Fatalf("attachments %q", got)
+	}
+
+	if _, err := extract("json/friends.json", "{}", "[]"); err == nil || !strings.Contains(err.Error(), "different files named json/friends.json") {
+		t.Fatalf("ambiguous json: %v", err)
 	}
 }

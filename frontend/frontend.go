@@ -178,6 +178,7 @@ type message struct {
 	From             string
 	Text             string
 	MediaType        string
+	MediaMissing     bool // it had attachments; the export has no files for them
 	Saved            bool
 	Outgoing         bool
 	Created          string
@@ -522,7 +523,7 @@ func (h *handler) load(ctx context.Context, p *page) error {
 
 		p.Messages = append(p.Messages, message{
 			ID: c.ID, From: first(c.From, "Unknown sender"), Text: text,
-			MediaType: first(c.MediaType, "Media"), Saved: c.IsSaved, Outgoing: c.IsSender,
+			MediaType: first(c.MediaType, "Media"), MediaMissing: strings.TrimSpace(c.MediaIDS) != "", Saved: c.IsSaved, Outgoing: c.IsSender,
 			Created: created, Day: day, DateTime: datetime, NewDay: day != previousDay,
 			ConversationName: first(conversationName, fmt.Sprintf("Conversation %d", c.ConversationID)),
 			ConversationURL:  p.URL(c.ConversationID, 0, p.ConversationOffset),

@@ -2,7 +2,9 @@ package parser
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -244,17 +246,19 @@ func extractFiles(ctx context.Context, archive *zip.Reader, directory string) er
 }
 
 func extractFile(ctx context.Context, root *os.Root, file *zip.File, path string) error {
+	target, path, err := createFile(ctx, root, file, path)
+	if err != nil || target == nil {
+		return err
+	}
+
 	source, err := file.Open()
 	if err != nil {
+		target.Close()
+
 		return fmt.Errorf("read %s: %w", file.Name, err)
 	}
 
 	defer source.Close()
-
-	target, err := root.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return fmt.Errorf("create %s: %w", file.Name, err)
-	}
 
 	_, copyErr := io.Copy(target, contextReader{ctx, source})
 
@@ -273,6 +277,78 @@ func extractFile(ctx context.Context, root *os.Root, file *zip.File, path string
 	}
 
 	return nil
+}
+
+// createFile creates the file an entry extracts to. Snapchat exports can list a
+// name more than once: a repeat of the same content needs no file, so target is
+// nil, and different media is kept as "name (2).ext", which MediaIndex files
+// under the same media ID.
+func createFile(ctx context.Context, root *os.Root, file *zip.File, path string) (target *os.File, created string, err error) {
+	created = path
+
+	for n := 2; ; n++ {
+		target, err = root.OpenFile(created, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err == nil {
+			return target, created, nil
+		}
+
+		if !errors.Is(err, fs.ErrExist) {
+			return nil, "", fmt.Errorf("create %s: %w", file.Name, err)
+		}
+
+		same, err := sameContent(ctx, root, file, created)
+		if err != nil {
+			return nil, "", fmt.Errorf("compare copies of %s: %w", file.Name, err)
+		}
+
+		if same {
+			return nil, "", nil
+		}
+
+		if filepath.Base(filepath.Dir(path)) != "chat_media" {
+			return nil, "", fmt.Errorf("zip contains different files named %s", file.Name)
+		}
+
+		ext := filepath.Ext(path)
+		created = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(path, ext), n, ext)
+	}
+}
+
+func sameContent(ctx context.Context, root *os.Root, file *zip.File, path string) (bool, error) {
+	info, err := root.Stat(path)
+	if err != nil {
+		return false, err
+	}
+
+	if !info.Mode().IsRegular() || uint64(info.Size()) != file.UncompressedSize64 {
+		return false, nil
+	}
+
+	source, err := file.Open()
+	if err != nil {
+		return false, err
+	}
+
+	defer source.Close()
+
+	existing, err := root.Open(path)
+	if err != nil {
+		return false, err
+	}
+
+	defer existing.Close()
+
+	want, got := sha256.New(), sha256.New()
+
+	if _, err := io.Copy(want, contextReader{ctx, source}); err != nil {
+		return false, err
+	}
+
+	if _, err := io.Copy(got, contextReader{ctx, existing}); err != nil {
+		return false, err
+	}
+
+	return bytes.Equal(want.Sum(nil), got.Sum(nil)), nil
 }
 
 // zipExportRoot finds json/ at the top of the extraction or

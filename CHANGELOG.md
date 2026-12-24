@@ -10,6 +10,14 @@
   before. If you open Snaparser under another name, such as a LAN name or behind
   a reverse proxy, add it to `--allowed-hosts` or `allowed_hosts` under `[server]`.
 
+### Fixed
+
+- Import export zips that list the same file name more than once, which failed
+  with "file exists". Exact duplicates are skipped, and different attachments
+  sharing a name are all kept and shown.
+- Messages whose content Snapchat left out of the export now say "Content not in
+  export" instead of "Attachment unavailable".
+
 ## 2.1.1
 
 ### Changed
